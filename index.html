@@ -13,6 +13,8 @@
 
     <!-- Memuat Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat html2canvas untuk konversi ke gambar -->
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
     <!-- Mengatur konfigurasi Tailwind dan font -->
     <script>
         tailwind.config = {
@@ -122,6 +124,9 @@
                 <div class="mt-6 pt-4 border-t space-y-3">
                     <button onclick="window.print()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg shadow-xl transition duration-150">
                         Cetak / Simpan sebagai PDF
+                    </button>
+                    <button onclick="saveAsImage()" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-4 rounded-lg shadow-xl transition duration-150">
+                        Simpan sebagai Gambar (PNG)
                     </button>
                 </div>
 
@@ -331,6 +336,35 @@
                 }
             });
         };
+
+        // Fungsi untuk menyimpan faktur sebagai gambar PNG
+        const saveAsImage = () => {
+            const previewElement = document.getElementById('invoice-preview');
+            const invoiceId = document.getElementById('invoiceId').value.replace('#', '');
+            
+            html2canvas(previewElement, { 
+                scale: 2, 
+                useCORS: true, 
+                allowTaint: true 
+            }).then(canvas => {
+                const imageURL = canvas.toDataURL('image/png');
+                
+                const a = document.createElement('a');
+                a.href = imageURL;
+                a.download = `faktur-${invoiceId}.png`;
+                
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }).catch(error => {
+                console.error('Gagal menyimpan sebagai gambar:', error);
+                const messageBox = document.createElement('div');
+                messageBox.textContent = 'Gagal menyimpan faktur. Cek konsol untuk detail.';
+                messageBox.className = 'fixed top-5 right-5 bg-red-500 text-white p-3 rounded-lg shadow-xl z-50';
+                document.body.appendChild(messageBox);
+                setTimeout(() => document.body.removeChild(messageBox), 3000);
+            });
+        };
         
         // Fungsi utama untuk me-render tampilan faktur
         const renderPreview = () => {
@@ -401,7 +435,7 @@
                 <!-- Logo/Nama Besar -->
                 <div class="text-center mb-6">
                     <!-- Placeholder Logo -->
-                    <img src="https://ibb.co.com/S4Y7GY6L" alt="Logo Toko" class="mx-auto mb-2 w-32 h-auto">
+                    <img src="https://drive.google.com/file/d/1EcCZ-4MteWHc6NGpdd2SVvcIoh9YfS5O/view?usp=sharing" alt="Logo Toko" class="mx-auto mb-2 w-32 h-auto">
                     <h1 class="text-4xl font-bold tracking-widest hidden">${storeName.toUpperCase().split('').join('k')}</h1> 
                 </div>
 
