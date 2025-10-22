@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pembuat Faktur AZ Sports Wear</title>
+    <!-- PWA: Link Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <!-- PWA: Meta Tags untuk mobile (iOS/Android) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="theme-color" content="#1f2937">
+
+    <!-- Memuat Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Mengatur konfigurasi Tailwind dan font -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Roboto Mono', 'monospace'], // Font bergaya receipt
+                    },
+                    colors: {
+                        'primary': '#1f2937', // Abu-abu gelap
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Gaya khusus untuk tampilan faktur/receipt */
+        .receipt-container {
+            width: 100%;
+            max-width: 384px; /* Lebar khas receipt (md:w-96) */
+            margin: 0 auto;
+            padding: 1rem;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 14px;
+            color: #000;
+        }
+
+        /* Batas-batas putus-putus */
+        .dashed-line {
+            border-top: 2px dashed #000;
+            margin: 1rem 0;
+        }
+
+        /* Menyembunyikan elemen input pada mode cetak */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .page-container {
+                padding: 0;
+            }
+            .receipt-container {
+                box-shadow: none !important;
+                border: none !important;
+                max-width: 100% !important;
+                width: 100% !important;
+                padding: 0;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-primary">
+
+    <div class="container mx-auto p-4 md:p-8 page-container">
+        <h1 class="text-3xl font-bold mb-6 text-center text-gray-800 no-print">Aplikasi Pembuat Faktur Otomatis</h1>
+
+        <div class="flex flex-col lg:flex-row gap-8">
+            
+            <!-- Kolom Pengaturan Input (Tidak Dicetak) -->
+            <div id="input-form" class="lg:w-2/3 xl:w-1/2 no-print bg-white p-6 rounded-xl shadow-lg h-fit">
+                <h2 class="text-xl font-semibold mb-4 text-primary">Detail Faktur</h2>
+                
+                <!-- Detail Dasar -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div>
+                        <label for="invoiceId" class="block text-sm font-medium text-gray-700">ID Faktur (#)</label>
+                        <input type="text" id="invoiceId" value="#202510" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                    </div>
+                    <div>
+                        <label for="clientName" class="block text-sm font-medium text-gray-700">Nama Klien/Order</label>
+                        <input type="text" id="clientName" value="AZSW.ID APPAREL" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="signerName" class="block text-sm font-medium text-gray-700">Penanda Tangan (Footer)</label>
+                        <input type="text" id="signerName" value="THAIF AZSW" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                    </div>
+                </div>
+
+                <!-- Input Item -->
+                <h3 class="text-lg font-semibold mb-3 border-t pt-4">Item (Daftar Barang)</h3>
+                <div id="item-list-inputs" class="space-y-4 mb-4">
+                    <!-- Item input fields will be injected here -->
+                </div>
+                
+                <button onclick="addItem()" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150">
+                    + Tambah Item
+                </button>
+                
+                <!-- Opsi Pembayaran DP dan Status -->
+                <div class="mt-6 border-t pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="status" class="block text-sm font-medium text-gray-700">Status Pembayaran</label>
+                        <select id="status" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                            <option value="Belum Dibayar" class="text-red-600">Belum Dibayar</option>
+                            <option value="Lunas" selected class="text-green-600">Lunas</option>
+                            <option value="DP (Uang Muka)" class="text-yellow-600">DP (Uang Muka)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="downPayment" class="block text-sm font-medium text-gray-700">DP (Rp)</label>
+                        <input type="number" id="downPayment" value="0" min="0" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                    </div>
+                </div>
+                
+                <div class="mt-6 pt-4 border-t space-y-3">
+                    <button onclick="window.print()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg shadow-xl transition duration-150">
+                        Cetak / Simpan sebagai PDF
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Kolom Preview Faktur (Dicetak) -->
+            <div class="lg:w-1/3 xl:w-1/2 flex justify-center">
+                <div id="invoice-preview" class="receipt-container bg-white border border-gray-200 shadow-2xl rounded-lg">
+                    <!-- Konten faktur akan di-render di sini -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // PWA: Registrasi Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' })
+                    .then(registration => {
+                        console.log('Service Worker registered with scope:', registration.scope);
+                    })
+                    .catch(error => {
+                        console.log('Service Worker registration failed:', error);
+                    });
+            });
+        }
+
+        // Katalog Produk dan Add-ons (Disatukan menjadi satu daftar produk)
+        const productCatalog = {
+            allProducts: [
+                // --- JERSEYS ---
+                // Sepakbola
+                { category: "Jersey Sepakbola", name: "Atasan Jersey Anak", basePrice: 95000, id: 'JS-A-ATAS' },
+                { category: "Jersey Sepakbola", name: "Atasan Jersey Dewasa", basePrice: 100000, id: 'JS-D-ATAS' },
+                { category: "Jersey Sepakbola", name: "Setelan Print Jersey Anak", basePrice: 125000, id: 'JS-A-SET-P' },
+                { category: "Jersey Sepakbola", name: "Setelan Print Jersey Dewasa", basePrice: 130000, id: 'JS-D-SET-P' },
+                { category: "Jersey Sepakbola", name: "Setelan Full Print Jersey Anak", basePrice: 145000, id: 'JS-A-SET-FP' },
+                { category: "Jersey Sepakbola", name: "Setelan Full Print Jersey Dewasa", basePrice: 150000, id: 'JS-D-SET-FP' },
+                // Basket
+                { category: "Jersey Basket", name: "Atasan Jersey Anak", basePrice: 95000, id: 'JB-A-ATAS' },
+                { category: "Jersey Basket", name: "Atasan Jersey Dewasa", basePrice: 100000, id: 'JB-D-ATAS' },
+                { category: "Jersey Basket", name: "Setelan Print Jersey Anak", basePrice: 125000, id: 'JB-A-SET-P' },
+                { category: "Jersey Basket", name: "Setelan Print Jersey Dewasa", basePrice: 130000, id: 'JB-D-SET-P' },
+                { category: "Jersey Basket", name: "Setelan Full Print Jersey Anak", basePrice: 145000, id: 'JB-A-SET-FP' },
+                { category: "Jersey Basket", name: "Setelan Full Print Jersey Dewasa", basePrice: 150000, id: 'JB-D-SET-FP' },
+                // Boxy
+                { category: "Jersey Boxy", name: "Oversize Boxy Standar Dewasa Full Print", basePrice: 120000, id: 'JBY-D-FP' },
+                { category: "Jersey Boxy", name: "Oversize Boxy Standar Anak Full Print", basePrice: 115000, id: 'JBY-A-FP' },
+                { category: "Jersey Boxy", name: "Oversize Boxy Standar Anak Full Print (Pecah Pola)", basePrice: 130000, id: 'JBY-A-FP-PP' },
+                // Baseball
+                { category: "Jersey Baseball", name: "Baseball Standar", basePrice: 125000, id: 'JBB-S' },
+                { category: "Jersey Baseball", name: "Baseball Oversize", basePrice: 135000, id: 'JBB-O' },
+                
+                // --- TAMBAHAN (ADD-ONS) - Sekarang item terpisah dengan Qty ---
+                { category: "Tambahan (Add-ons)", name: "Big Size (2XL - 5XL)", basePrice: 10000, id: 'ADD-BIGSIZE' },
+                { category: "Tambahan (Add-ons)", name: "Pola Raglan", basePrice: 10000, id: 'ADD-RAGLAN' },
+                { category: "Tambahan (Add-ons)", name: "Tangan Panjang", basePrice: 10000, id: 'ADD-TPANJANG' },
+                { category: "Tambahan (Add-ons)", name: "Bahan Jersey Premium (Embos)", basePrice: 20000, id: 'ADD-PREMIUM' },
+                { category: "Tambahan (Add-ons)", name: "Logo Tim DTF", basePrice: 5000, id: 'ADD-LOGO-DTF' },
+                { category: "Tambahan (Add-ons)", name: "Nameset DTF", basePrice: 25000, id: 'ADD-NAMESET-DTF' },
+                { category: "Tambahan (Add-ons)", name: "Kerah Kombinasi", basePrice: 5000, id: 'ADD-KERAH-KOMBI' },
+                { category: "Tambahan (Add-ons)", name: "Kerah Polo", basePrice: 10000, id: 'ADD-KERAH-POLO' },
+            ],
+        };
+
+        // Data inisial dengan Add-ons sebagai item terpisah
+        let items = [
+            // Contoh item awal: Setelan Full Print Jersey Dewasa
+            { productId: 'JS-D-SET-FP', qty: 5, id: 1 },
+            // Nameset sebagai item terpisah (misalnya 5 nameset untuk 5 jersey)
+            { productId: 'ADD-NAMESET-DTF', qty: 5, id: 2 },
+            // Logo Tim DTF (misalnya hanya 1 logo per tim)
+            { productId: 'ADD-LOGO-DTF', qty: 1, id: 3 },
+        ];
+        let nextItemId = 4;
+
+        // Mendapatkan elemen DOM
+        const invoicePreview = document.getElementById('invoice-preview');
+        const itemListInputs = document.getElementById('item-list-inputs');
+
+        // Fungsi utilitas untuk format Rupiah
+        const formatRupiah = (number) => {
+            if (isNaN(number) || number === null) return 'Rp0';
+            const cleanNumber = Math.round(number); // Pastikan bilangan bulat
+            // Menggunakan format ID-ID dan mengganti koma desimal dengan titik ribuan (karena receipt style)
+            return 'Rp' + new Intl.NumberFormat('id-ID', {
+                minimumFractionDigits: 0
+            }).format(cleanNumber).replace(/,/g, '.');
+        };
+
+        // Mengambil HTML untuk opsi produk (termasuk Add-ons)
+        const getProductOptionsHtml = (selectedId) => {
+            let html = '';
+            // Ambil semua kategori unik
+            const categories = [...new Set(productCatalog.allProducts.map(j => j.category))];
+
+            categories.forEach(cat => {
+                html += `<optgroup label="${cat}">`;
+                productCatalog.allProducts.filter(p => p.category === cat).forEach(prod => {
+                    const selected = prod.id === selectedId ? 'selected' : '';
+                    // Tampilkan nama dan basePrice (Harga Satuan)
+                    html += `<option value="${prod.id}" ${selected}>${prod.name} (${formatRupiah(prod.basePrice)})</option>`;
+                });
+                html += `</optgroup>`;
+            });
+            return html;
+        };
+
+        // Fungsi untuk meng-render input item
+        const renderItemInputs = () => {
+            itemListInputs.innerHTML = '';
+            items.forEach((item) => {
+                const productOptions = getProductOptionsHtml(item.productId);
+                
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'p-3 rounded-md bg-gray-100 shadow-inner border border-gray-200';
+                itemDiv.dataset.itemId = item.id;
+
+                itemDiv.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="font-semibold text-sm">Item ${item.id}</h4>
+                        <button onclick="removeItem(${item.id})" class="bg-red-500 hover:bg-red-600 text-white font-bold p-1 rounded-md text-xs transition duration-150">
+                            Hapus Item
+                        </button>
+                    </div>
+                    
+                    <!-- Pilihan Produk dan Qty -->
+                    <div class="grid grid-cols-5 gap-2">
+                        <div class="col-span-4">
+                            <label class="block text-xs text-gray-500">Pilih Produk / Tambahan</label>
+                            <select data-field="product" class="w-full rounded-md border-gray-300 p-1 text-sm border">${productOptions}</select>
+                        </div>
+                        <div class="col-span-1">
+                            <label class="block text-xs text-gray-500">Qty</label>
+                            <input type="number" data-field="qty" value="${item.qty}" min="1" 
+                                class="w-full rounded-md border-gray-300 p-1 text-sm border text-center">
+                        </div>
+                    </div>
+                `;
+                itemListInputs.appendChild(itemDiv);
+            });
+            // Attach event listeners after rendering
+            attachInputListeners();
+            renderPreview(); // Update preview after rendering inputs
+        };
+
+        // Menambahkan item baru (default ke item pertama di katalog: Atasan Jersey Anak)
+        const addItem = () => {
+            const defaultProduct = productCatalog.allProducts[0];
+            items.push({ 
+                productId: defaultProduct.id, 
+                qty: 1, 
+                id: nextItemId++ 
+            });
+            renderItemInputs();
+        };
+
+        // Menghapus item
+        const removeItem = (id) => {
+            items = items.filter(item => item.id !== id);
+            renderItemInputs();
+        };
+
+        // Mengambil data dari input dan memperbarui array items
+        const handleItemInputChange = (event) => {
+            const input = event.target;
+            const itemContainer = input.closest('[data-item-id]');
+            if (!itemContainer) return;
+            
+            const itemId = parseInt(itemContainer.dataset.itemId);
+            const item = items.find(i => i.id === itemId);
+
+            if (!item) return;
+
+            if (input.tagName === 'SELECT' && input.dataset.field === 'product') {
+                item.productId = input.value;
+            } else if (input.dataset.field === 'qty') {
+                // Perbaikan: Menggunakan parseInt untuk memastikan kuantitas adalah bilangan bulat (Apparel)
+                item.qty = parseInt(input.value) || 1;
+            }
+            
+            renderPreview();
+        };
+        
+        // Memasang event listener untuk input item
+        const attachInputListeners = () => {
+            // Select dan Quantity input
+            itemListInputs.querySelectorAll('select[data-field="product"], input[data-field="qty"]').forEach(input => {
+                // Gunakan 'input' untuk pembaruan real-time, dan 'change' untuk select
+                input.removeEventListener('input', handleItemInputChange);
+                input.removeEventListener('change', handleItemInputChange);
+
+                input.addEventListener('input', handleItemInputChange);
+                input.addEventListener('change', handleItemInputChange); 
+            });
+        };
+
+        // Memasang event listener untuk input detail faktur
+        const attachDetailListeners = () => {
+            // Hanya ID yang masih berupa input yang didengarkan (Detail Toko sudah dihapus)
+            ['invoiceId', 'clientName', 'signerName', 'status', 'downPayment'].forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.addEventListener('input', renderPreview);
+                }
+            });
+        };
+        
+        // Fungsi utama untuk me-render tampilan faktur
+        const renderPreview = () => {
+            // Detail Toko di-hardcode
+            const storeName = "AZ SPORTS WEAR";
+            const addressLine1 = "Perumahan Pesona Kahuripan 4";
+            const addressLine2 = "RT 001/RW.016, Kab. Bogor";
+            const phone = "087875252559";
+            
+            const invoiceId = document.getElementById('invoiceId').value;
+            const clientName = document.getElementById('clientName').value;
+            const signerName = document.getElementById('signerName').value;
+            const status = document.getElementById('status').value;
+            const downPaymentInput = document.getElementById('downPayment').value;
+            
+            // Mengambil nilai DP, pastikan numerik
+            const downPayment = parseFloat(downPaymentInput) || 0;
+
+            const now = new Date();
+            // Format tanggal dan waktu
+            const dateStr = now.toLocaleDateString('id-ID', { 
+                day: '2-digit', 
+                month: 'short', 
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            }).replace(/\./g, '');
+
+            // Hitung Total
+            let subTotal = 0;
+            let totalItemsHtml = '';
+
+            items.forEach(item => {
+                // Temukan produk dari daftar gabungan
+                const product = productCatalog.allProducts.find(p => p.id === item.productId);
+                if (!product) return; 
+
+                const itemTotal = product.basePrice * item.qty;
+                subTotal += itemTotal;
+                
+                // Tentukan apakah ini Jersey utama atau Add-on untuk tampilan di struk
+                const isAddon = product.category === "Tambahan (Add-ons)";
+                
+                // Baris Item (Deskripsi, Qty x Harga Satuan, Total)
+                totalItemsHtml += `
+                    <div class="grid grid-cols-12 gap-1 mb-1">
+                        <!-- Deskripsi Produk -->
+                        <div class="col-span-8 ${isAddon ? 'pl-2 text-sm' : 'font-semibold'}">
+                            ${isAddon ? '+' : ''}${product.name}
+                        </div>
+                        <!-- Total Harga Item -->
+                        <div class="col-span-4 text-right">
+                            ${formatRupiah(itemTotal).replace('Rp', '')}
+                        </div>
+                        <!-- Detail Qty x Harga Satuan -->
+                        <div class="col-span-12 text-gray-600 text-xs mt-[-4px] mb-1">
+                            ${item.qty}x ${formatRupiah(product.basePrice).replace('Rp', '')}
+                        </div>
+                    </div>
+                `;
+            });
+            
+            // Hitung Sisa Pembayaran
+            const remainingDue = subTotal - downPayment;
+
+            // Konten Invoice Utama
+            invoicePreview.innerHTML = `
+                <!-- Logo/Nama Besar -->
+                <div class="text-center mb-6">
+                    <!-- Placeholder Logo -->
+                    <img src="https://ibb.co.com/S4Y7GY6L" alt="Logo Toko" class="mx-auto mb-2 w-32 h-auto">
+                    <h1 class="text-4xl font-bold tracking-widest hidden">${storeName.toUpperCase().split('').join('k')}</h1> 
+                </div>
+
+                <!-- Info Toko -->
+                <div class="text-center text-xs mb-4">
+                    <h2 class="font-semibold text-base">${storeName}</h2>
+                    <div>${addressLine1}</div>
+                    <div>${addressLine2}</div>
+                    <div>${phone}</div>
+                </div>
+
+                <div class="dashed-line"></div>
+
+                <!-- Info Faktur & Klien -->
+                <div class="flex justify-between text-xs mb-2">
+                    <span class="font-bold">${dateStr}</span>
+                    <span class="font-bold">${invoiceId}</span>
+                </div>
+                <div class="font-semibold text-sm mb-4">
+                    ${clientName.toUpperCase()}
+                </div>
+
+                <div class="dashed-line"></div>
+
+                <!-- Daftar Item -->
+                <div class="text-xs">
+                    ${totalItemsHtml}
+                </div>
+
+                <div class="dashed-line"></div>
+
+                <!-- Total Keseluruhan -->
+                <div class="grid grid-cols-12 text-sm font-bold mb-1">
+                    <div class="col-span-6">Total</div>
+                    <div class="col-span-6 text-right">${formatRupiah(subTotal)}</div>
+                </div>
+                
+                <!-- Pembayaran DP (hanya tampil jika DP > 0) -->
+                ${downPayment > 0 ? `
+                <div class="grid grid-cols-12 text-sm mb-1">
+                    <div class="col-span-6 text-gray-700">DP Dibayar</div>
+                    <div class="col-span-6 text-right font-semibold text-green-700">(${formatRupiah(downPayment).replace('Rp', '')})</div>
+                </div>
+                
+                <!-- Sisa Pembayaran -->
+                <div class="grid grid-cols-12 text-sm font-bold mb-1 pt-1 border-t border-gray-300">
+                    <div class="col-span-6 text-red-600">Sisa Bayar</div>
+                    <div class="col-span-6 text-right text-red-600">${formatRupiah(remainingDue).replace('Rp', '')}</div>
+                </div>
+                ` : ''}
+
+                <!-- Status Pembayaran -->
+                <div class="grid grid-cols-12 text-xs mb-4 mt-2">
+                    <div class="col-span-6"></div>
+                    <div class="col-span-6 text-right font-bold ${status === 'Belum Dibayar' ? 'text-red-500' : status === 'DP (Uang Muka)' ? 'text-yellow-600' : 'text-green-600'}">
+                        ${status}
+                    </div>
+                </div>
+
+                <div class="dashed-line"></div>
+
+                <!-- Penanda Tangan/Footer -->
+                <div class="text-center font-semibold text-sm mb-4">
+                    ${signerName.toUpperCase()}
+                </div>
+
+                <div class="dashed-line"></div>
+
+                <div class="text-center text-xs mt-4">
+                    Terima kasih
+                </div>
+            `;
+        };
+        
+        // Inisialisasi: Render input dan preview pertama kali
+        window.onload = () => {
+            renderItemInputs();
+            attachDetailListeners();
+            renderPreview();
+        };
+
+    </script>
+</body>
+</html>

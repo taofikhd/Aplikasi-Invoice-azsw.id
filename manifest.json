@@ -1,0 +1,26 @@
+{
+    "name": "AZSW Invoice Generator",
+    "short_name": "AZSW Invoice",
+    "description": "Aplikasi untuk membuat dan mencetak faktur/invoice dengan cepat.",
+    "start_url": "index.html",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#1f2937",
+    "icons": [
+        {
+            "src": "https://placehold.co/48x48/1f2937/ffffff?text=AZ",
+            "sizes": "48x48",
+            "type": "image/png"
+        },
+        {
+            "src": "https://placehold.co/192x192/1f2937/ffffff?text=AZ",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "https://placehold.co/512x512/1f2937/ffffff?text=AZ",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ]
+}
